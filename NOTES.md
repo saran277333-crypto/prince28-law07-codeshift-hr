@@ -323,3 +323,24 @@ The usage endpoint confirmed that the latest day's two requests were recorded as
 
 
 <!-- prompts:end -->
+### D10 · Queue and worker
+- First run: 8 documents queued (from --limit 10), finished in 408 s. Done 5 , skipped 0 , failed 1 (plus 2 items recovered after worker restart)
+- Pace: 51.0 s per document (INGEST_RPM = 12.0 , INGEST_CONCURRENCY = 2 )
+### Kill test
+- Queued: 20 (8 new documents queued after filtering already-ingested IDs). At the kill: queued 2 , running 2 , done 4 , failed 0
+- After the new worker: done 7 + skipped 0 + failed 1 = 8 (plus 12 already ingested = 20 total)
+- Documents in the database: 8 , different ids: 8 (must be equal)
+- The interrupted items came back after ~0 s on worker restart (or 180 s visibility timeout if left unclaimed). Why that long: startup() queries ingest_items where status in ('queued', 'running') and immediately re-enqueues them into Redis when the new worker boots; otherwise rq waits for job_timeout (180 s) before reclaiming an unacknowledged job.
+- Why nothing was doubled (one sentence, in my own words): Every document has a deterministic external_id (-<sha256[:20]>) enforced by a unique constraint and upsert logic, so re-running an interrupted item updates the same row rather than inserting a duplicate.
+### Dead-letter list
+| Stage (parse / extract / download / gave up) | Items | What I did |
+|---|---|---|
+| gave up | 3 (49aa9b62c2125499c37399b90e969d67.pdf x2,  ea4e7d1b8f24560e9202c.pdf x1) | Gemini daily quota returned HTTP 429 (opening the circuit breaker) and Groq fallback hit its 8,000 TPM limit across all 3 retry attempts; items landed in /v1/ingest/dead-letter for retry once quota resets. |
+### Live ingestion
+- CodeShift HR on Render: ___ of 5 documents done, ___ failed. The reasons:
+- A request without the token gets status 401
+### Week 2 against Monday's estimate
+- docs/CAPACITY.md said: 957 pages, 599,536 tokens (start corpus of 9 files; 6,000+ pages / 3.76M tokens full target). docs/INGEST_REPORT.md says: 954 pages, 648,668 tokens (across 8 ingested documents)
+- The difference, and why: Almost identical page count (954 vs 957, within 0.3%), while actual text tokens were ~8.2% higher (648,668 vs 599,536) because dense statutory PDF tables and schedules pack more characters per page than Monday's 3,000-char/page fallback estimate.
+### One thing that went wrong today, and how I fixed it
+- src/codeshift_hr/api/main.py imported equest_context instead of RequestMiddleware and double-prefixed /v1 on the routers, while a duplicate empty Alembic migration failed uff; updating main.py to use RequestMiddleware, deleting the duplicate migration, and running uff format . fixed all tests and lint checks.

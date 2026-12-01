@@ -1,48 +1,59 @@
-"""Main FastAPI application."""
+"""App factory: build a fully wired FastAPI app from settings."""
 
-from contextlib import asynccontextmanager
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 
 from codeshift_hr.api.errors import register_error_handlers
 from codeshift_hr.api.middleware import RequestMiddleware
-from codeshift_hr.api.routes import chat, documents, health
+from codeshift_hr.api.routes import chat, documents, health, ingest
 from codeshift_hr.config import Settings, get_settings
 from codeshift_hr.db.llm_calls import make_recorder
 from codeshift_hr.db.session import make_engine, make_sessionmaker
 from codeshift_hr.llm.gateway import build_gateway
 from codeshift_hr.logging_setup import setup_logging
 
+logger = logging.getLogger("codeshift_hr")
 
-def create_app(settings: Settings | None = None):
+
+def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-
     setup_logging(settings.log_level)
+    engine = make_engine(settings)  # no connection is opened yet
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.engine = make_engine(settings)
-        app.state.sessionmaker = make_sessionmaker(app.state.engine)
-        app.state.system_prompt = chat.load_prompt(settings.prompts_dir)
-        app.state.gateway = build_gateway(settings, make_recorder(app.state.sessionmaker))
+        logger.info("starting", extra={"status": settings.app_env})
+        worker = None
+        if settings.worker_in_api:  # no separate worker service here: run one in this process
+            from codeshift_hr.workers.main import run_embedded  # imported late: it reads .env
+
+            worker = asyncio.create_task(run_embedded(settings))
         yield
-        await app.state.engine.dispose()
+        if worker:
+            worker.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker
+        if getattr(app.state, "queue", None):
+            await app.state.queue.close()
+        await engine.dispose()  # close every pooled connection on shutdown
 
-    app = FastAPI(
-        title="CodeShift HR",
-        description="HR Legal Document API",
-        version="1.0.0",
-        lifespan=lifespan,
-    )
-
+    app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessionmaker = make_sessionmaker(engine)
+    app.state.system_prompt = chat.load_prompt(settings.prompts_dir)  # missing file: no start
+    app.state.gateway = build_gateway(settings, make_recorder(app.state.sessionmaker))
 
     app.add_middleware(RequestMiddleware)
-
     register_error_handlers(app)
 
+    v1 = APIRouter(prefix="/v1")
+    v1.include_router(ingest.router)
     app.include_router(health.router)
     app.include_router(documents.router)
     app.include_router(chat.router)
-
+    app.include_router(v1)
     return app
