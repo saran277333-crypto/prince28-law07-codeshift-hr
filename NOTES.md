@@ -343,4 +343,74 @@ The usage endpoint confirmed that the latest day's two requests were recorded as
 - docs/CAPACITY.md said: 957 pages, 599,536 tokens (start corpus of 9 files; 6,000+ pages / 3.76M tokens full target). docs/INGEST_REPORT.md says: 954 pages, 648,668 tokens (across 8 ingested documents)
 - The difference, and why: Almost identical page count (954 vs 957, within 0.3%), while actual text tokens were ~8.2% higher (648,668 vs 599,536) because dense statutory PDF tables and schedules pack more characters per page than Monday's 3,000-char/page fallback estimate.
 ### One thing that went wrong today, and how I fixed it
-- src/codeshift_hr/api/main.py imported equest_context instead of RequestMiddleware and double-prefixed /v1 on the routers, while a duplicate empty Alembic migration failed uff; updating main.py to use RequestMiddleware, deleting the duplicate migration, and running uff format . fixed all tests and lint checks.
+- src/codeshift_hr/api/main.py imported
+equest_context instead of RequestMiddleware and double-prefixed /v1 on the routers, while a duplicate empty Alembic migration failed
+uff; updating main.py to use RequestMiddleware, deleting the duplicate migration, and running
+uff format . fixed all tests and lint checks.
+
+## D11 · Chunking: two strategies
+
+<!-- chunks:start -->
+| | fixed | structure |
+|---|---|---|
+| Documents | 5 | 5 |
+| Chunks | 1,010 | 1,044 |
+| Parents (bigger context) | 0 | 326 |
+| Tokens in all chunks | 401,109 | 342,227 |
+| Smallest | 193 | 8 |
+| 10% are below | 397 | 133 |
+| Median | 399 | 368 |
+| 90% are below | 399 | 410 |
+| Largest | 400 | 1,158 |
+| Tiny (under 20 tokens) | 0 | 32 |
+| Over the limit | 0 | 209 |
+| Exact duplicates | 1 | 4 |
+| Document with most chunks | xxxGIDHxxx (51%) | xxxGIDHxxx (47%) |
+| of kind `list` | 0 | 13 |
+| of kind `table` | 0 | 66 |
+| of kind `text` | 1,010 | 965 |
+
+Chunk limit: 400 tokens. Histogram (tokens: chunks):
+
+```
+fixed
+       0-49                                0
+      50-99                                0
+    100-199                                1
+    200-299                                3
+    300-399 ############################## 1004
+    400-599                                2
+    600-999                                0
+      1000+                                0
+structure
+       0-49 ###                            47
+      50-99 ##                             27
+    100-199 ######                         100
+    200-299 ######                         107
+    300-399 ############################## 540
+    400-599 ###########                    206
+    600-999 #                              14
+      1000+                                3
+```
+
+Spot checks (5 per strategy, seed 11).
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem |
+|---|---|---|---:|---|---|
+| 1 | structure | xxxGIDHxxx, page 150 | 133 | Yes | Legal provision preserved |
+| 2 | structure | xxxGIDHxxx, page 196 | 394 | Yes | Contains legal procedure |
+| 3 | structure | xxxGIDHxxx, page 197 | 391 | Yes | Contains career-centre functions |
+| 4 | structure | xxxGIDHxxx, page 211 | 324 | Yes | Employee nomination details |
+| 5 | structure | xxxGIDHxxx, page 258 | 364 | Yes | Employee compensation details |
+| 6 | fixed | xxxGIDHxxx, page 56 | 399 | Partially | Large table may be split |
+| 7 | fixed | xxxGIDHxxx, page 38 | 399 | Yes | Hindi legal provision |
+| 8 | fixed | xxxGIDHxxx, page 190 | 399 | Yes | Gig-worker provisions |
+| 9 | fixed | xxxGIDHxxx, page 194 | 399 | Yes | Legal provision |
+| 10 | fixed | xxxGIDHxxx, page 224 | 384 | Yes | Construction assessment form |
+
+- The chunk that holds the answer to my question 1 ("When did the four labour codes come into force?"): structure chunk: verify; fixed chunk: verify. Which one would I rather show the model? Decide after checking both chunks.
+
+- I chose the structure strategy because it preserves legal headings and tables, even though 209 chunks exceed the 400-token limit.
+
+- Chunk size
+<!-- chunks:end -->
