@@ -1,10 +1,19 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from codeshift_hr.api.deps import check_db, get_gateway, get_repo, get_usage_repo
+from codeshift_hr.api.deps import (
+    check_db,
+    get_gateway,
+    get_ingest_repo,
+    get_manifest,
+    get_queue,
+    get_repo,
+    get_usage_repo,
+)
 from codeshift_hr.api.main import create_app
 from codeshift_hr.config import Settings
 from codeshift_hr.llm.gateway import LLMGateway
+from tests.conftest import MANIFEST
 
 SAMPLE = [
     {"id": "001", "title": "Alpha guideline", "year": 2023, "kind": "guideline"},
@@ -54,6 +63,7 @@ def settings():
     return Settings(
         app_env="ci",
         database_url="postgresql://localhost:5432/unused",
+        admin_token="test-token",  # pragma: allowlist secret
         _env_file=None,
     )
 
@@ -64,13 +74,16 @@ def db_state():
 
 
 @pytest.fixture
-def client(settings, db_state, llm):
+def client(settings, db_state, llm, queue, ingest_repo):
     app = create_app(settings)
 
     app.dependency_overrides[get_repo] = lambda: FakeRepo(SAMPLE)
     app.dependency_overrides[check_db] = lambda: db_state["up"]
     app.dependency_overrides[get_gateway] = lambda: LLMGateway([llm])
     app.dependency_overrides[get_usage_repo] = lambda: FakeUsage()
+    app.dependency_overrides[get_queue] = lambda: queue
+    app.dependency_overrides[get_ingest_repo] = lambda: ingest_repo
+    app.dependency_overrides[get_manifest] = lambda: MANIFEST
 
     with TestClient(app) as test_client:
         yield test_client
