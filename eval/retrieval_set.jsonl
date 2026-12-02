@@ -1,0 +1,10 @@
+{"q":"What are the four new labour codes introduced in India?","expect":[{"doc":"Code on Wages 2019"},{"doc":"Industrial Relations Code 2020"},{"doc":"Code on Social Security 2020"},{"doc":"OSH Working Conditions Code 2020"}]}
+{"q":"Which old labour laws were replaced by the new labour codes?","expect":[{"doc":"Code on Wages 2019"}]}
+{"q":"How can an HR executive find the new section corresponding to an old labour law section?","expect":[{"doc":"Code on Wages 2019"}]}
+{"q":"What is the definition of wages under the Code on Wages?","expect":[{"doc":"Code on Wages 2019"}]}
+{"q":"How do the new labour codes affect employee PF and gratuity calculations?","expect":[{"doc":"Code on Social Security 2020"}]}
+{"q":"Why is employee state and employment information important when determining applicable labour laws?","expect":[]}
+{"q":"When did the new labour codes come into force?","expect":[{"doc":"FAQs on Labour Codes"}]}
+{"q":"How can HR teams search for a particular labour law?","expect":[{"doc":"FAQs on Labour Codes"}]}
+{"q":"How can an HR executive check an employee's salary structure?","expect":[{"doc":"Code on Wages 2019"}]}
+{"q":"Where can HR teams find official government notifications about labour codes?","expect":[{"doc":"FAQs on Labour Codes"}]}
