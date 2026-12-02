@@ -301,8 +301,8 @@ The usage endpoint confirmed that the latest day's two requests were recorded as
 - A label in my test set that I changed after seeing the results (or "none"): none
 - Input tokens per question: see table above (`Avg tokens in`). Is the extra accuracy worth it? Yes—moving from the one-line baseline to structured definitions and few-shot examples prevents misrouting private HR questions into document search.
 ### My contract (DocMeta)
-- Fields I kept from my project card: `law`, `section`, `old_law`, `old_section`, `effective_from`
-- Fields I deleted, and why they make no sense per document: `topic` — `DocMeta` already includes the standard `topics` list (`list[Short]`), so keeping a second `topic` field was redundant.
+- Fields I kept from my project card: `law`, `section`, `old_law`, `old_section`, `topic`, `effective_from`
+- Fields I deleted, and why they make no sense per document: `none` — all six project-card fields were kept as `list[Short]` (`Values`) because a single Gazette notification or code document covers multiple laws, sections, repealed acts, topics, and effective dates.
 - The field I tightened, and how: `law` (and `doc_kind`) — constrained to normalized/allowed categories (`Literal[...]`) so different spellings of the four labour codes map to clean filter values instead of arbitrary free text.
 ### Extraction run
 - Prompt version: extract_v1 · documents: 5 ok, 1 repaired, 0 failed (of 5 parsed)
