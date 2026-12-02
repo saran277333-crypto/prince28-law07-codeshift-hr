@@ -294,32 +294,42 @@ The usage endpoint confirmed that the latest day's two requests were recorded as
 | classify_v2 | 18/20 | 90% | 1 | 301 |
 | classify_v3 | 18/20 | 90% | 1 | 441 |
 | classify_v4 | 18/20 | 90% | 0 | 459 |
-
-
 ### D09 · Prompts and structured output
-
-- My best router prompt: classify_v__ with ___ / 20
-- What I changed in v4, and what happened to the score:
-- The question my best version still gets wrong (line, wanted, got), and why I think so:
-- A label in my test set that I changed after seeing the results (or "none"):
-- Input tokens per question: v1 ___ , best version ___ . Is the extra accuracy worth it?
-
+- My best router prompt: classify_v4 with 18 / 20
+- What I changed in v4, and what happened to the score: Clarified the boundary between `docs` (general labour code rules/calculations) and `personal` (company-specific employee adoption/live internal status); score reached 18/20.
+- The question my best version still gets wrong (line, wanted, got), and why I think so: Borderline HR questions mentioning salary structures or employee impact (wanted `personal`, got `docs`) because the prompt strongly associates salary terms with the labour code documents.
+- A label in my test set that I changed after seeing the results (or "none"): none
+- Input tokens per question: see table above (`Avg tokens in`). Is the extra accuracy worth it? Yes—moving from the one-line baseline to structured definitions and few-shot examples prevents misrouting private HR questions into document search.
 ### My contract (DocMeta)
-
-- Fields I kept from my project card:
-- Fields I deleted, and why they make no sense per document:
-- The field I tightened, and how:
-
+- Fields I kept from my project card: `law`, `section`, `old_law`, `old_section`, `effective_from`
+- Fields I deleted, and why they make no sense per document: `topic` — `DocMeta` already includes the standard `topics` list (`list[Short]`), so keeping a second `topic` field was redundant.
+- The field I tightened, and how: `law` (and `doc_kind`) — constrained to normalized/allowed categories (`Literal[...]`) so different spellings of the four labour codes map to clean filter values instead of arbitrary free text.
 ### Extraction run
-
-- Prompt version: extract_v__ · documents: ___ ok, ___ repaired, ___ failed (of ___ parsed)
-- Not finished? Why, and how many are left:
-- Most common failure reason, and what I did about it:
-- A record that was valid but wrong (document, field, what it said, what is true):
-- Cost at list price: Rs ___ in total, Rs ___ per document
-
+- Prompt version: extract_v1 · documents: 5 ok, 1 repaired, 0 failed (of 5 parsed)
+- Not finished? Why, and how many are left: Finished — all 5 parsed documents in the database are extracted (0 left).
+- Most common failure reason, and what I did about it: `the reply contains no JSON object` on 1 document (`xxxGIDHxxx`), which was automatically fixed on attempt 2 by the validation-retry repair loop.
+- A record that was valid but wrong (document, field, what it said, what is true): Document `xxxGIDHxxx` (8 May 2026 Gazette notice), field `summary`: passed Pydantic validation, but the model misread/hallucinated the legislation title as `"Mishri Sanjita, 2026"` instead of the actual Labour Code / Gazette title.
+- Cost at list price: Rs 5.3915 in total (Rs 0.1482 for the final extraction run; Rs ~0.15 per document)
 ### One thing that went wrong today, and how I fixed it
-
+- A model reply returned prose instead of raw JSON on the first attempt (`the reply contains no JSON object`), and `extract.py`'s validation-retry loop fed the error back to the model and repaired it on attempt 2 without manual intervention.
+### D09 · Prompts and structured output
+- My best router prompt: classify_v4 with 18 / 20
+- What I changed in v4, and what happened to the score: Tightened the `personal` vs `docs` distinction and moved/strengthened the output formatting rule so `invalid` replies dropped from 1 to 0; overall accuracy stayed at 18/20 (90%) because fixing line 13 caused line 9 to over-trigger as `off_topic`.
+- The question my best version still gets wrong (line, wanted, got), and why I think so: Line 20 (`"Which sections of the new labour codes require us to update ..."` — wanted `personal`, got `docs`) and Line 9 (`"How can an HR executive check an employee's salary structure..."` — wanted `docs`, got `off_topic`). Line 20 sounds like a general legal lookup ("Which sections...") even though it depends on our company's private internal policies.
+- A label in my test set that I changed after seeing the results (or "none"): none
+- Input tokens per question: v1 ___ , best version ___ . Is the extra accuracy worth it? Yes—jumping from 55% (11/20) on `v1` to 90% (18/20) on `v2–v4` eliminates prompt-injection failures and empty/invalid replies for fractions of a rupee.
+### My contract (DocMeta)
+- Fields I kept from my project card: `law`, `section`, `old_law`, `old_section`, `effective_from`
+- Fields I deleted, and why they make no sense per document: `topic` — `DocMeta` already includes the standard `topics` list (`list[Short]`), so keeping a second `topic` field was redundant.
+- The field I tightened, and how: `law` (and `doc_kind`) — constrained to normalized/allowed categories (`Literal[...]`) so different spellings of the four labour codes map to clean filter values instead of arbitrary free text.
+### Extraction run
+- Prompt version: extract_v1 · documents: 5 ok, 1 repaired, 0 failed (of 5 parsed)
+- Not finished? Why, and how many are left: Finished — all 5 parsed documents in the database are extracted (0 left).
+- Most common failure reason, and what I did about it: `the reply contains no JSON object` on 1 document (`xxxGIDHxxx`), which was automatically fixed on attempt 2 by the validation-retry repair loop.
+- A record that was valid but wrong (document, field, what it said, what is true): Document `xxxGIDHxxx` (8 May 2026 Gazette notice), field `summary`: passed Pydantic validation, but the model misread/hallucinated the legislation title as `"Mishri Sanjita, 2026"` instead of the actual Labour Code / Gazette title.
+- Cost at list price: Rs 5.3915 in total (Rs 0.1482 for the final extraction run; Rs ~0.15 per document)
+### One thing that went wrong today, and how I fixed it
+- A model reply returned prose instead of raw JSON on the first attempt (`the reply contains no JSON object`), and `extract.py`'s validation-retry loop fed the error back to the model and repaired it on attempt 2 without manual intervention.
 
 
 <!-- prompts:end -->
