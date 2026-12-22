@@ -357,6 +357,14 @@ The usage endpoint confirmed that the latest day's two requests were recorded as
 equest_context instead of RequestMiddleware and double-prefixed /v1 on the routers, while a duplicate empty Alembic migration failed
 uff; updating main.py to use RequestMiddleware, deleting the duplicate migration, and running
 uff format . fixed all tests and lint checks.
+### Kill test
+
+- Queued: 20 (job `45b48e48224247cbb579ee866e7bbcf6`). After restart/recovery: queued 0, running 3, done 16, failed 1
+- After the new worker: done 17 + skipped 0 + failed 3 = 20 (must be 20)
+- Documents in the database: 18 , different ids: 18 (must be equal)
+- Pages ingested: 336. Time: 1611s.
+- Retries observed: `most_tries` = 3 for both `done` and `failed` items. Two large PDFs (`49aa9b62...`, `ee246f79...`) timed out during `parse_file` after 180s (2 tries); 1 item (`6eb0c35b...`) hit Gemini 503 + Groq 429 TPM rate limits and failed after 3 tries.
+- Why nothing was doubled: Every job checks the database by content hash (`sha256` / `external_id`) before inserting, so re-running or recovering an interrupted item skips duplicates.
 
 ## D11 · Chunking: two strategies
 
