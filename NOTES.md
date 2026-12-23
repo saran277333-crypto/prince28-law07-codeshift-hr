@@ -432,3 +432,32 @@ Spot checks (5 per strategy, seed 11).
 
 - Chunk size
 <!-- chunks:end -->
+
+## D12 · Embedding models compared
+
+<!-- embeddings:start -->
+| Model @ size | Hit@5 | MRR | Vectors | MB | ms per question | Best score: answerable (median) | unanswerable (max) |
+|---|---|---|---|---|---|---|---|
+| gemini-embedding-001 @ 768 | 56% | 0.35 | 895 | 2.7 | 204 | 0.71 | 0.65 |
+| local:BAAI/bge-small-en-v1.5 @ 384 | 44% | 0.33 | 895 | 1.4 | 14 | 0.75 | 0.73 |
+
+Rank of the first right chunk for every question (- = not in the top 20):
+
+| # | Question | gemini-embedding-001 @ 768 | local:BAAI/bge-small-en-v1.5 @ 384 |
+|---|---|---|---|
+| 1 | What are the four new labour codes introduced in India? | 1 | 3 |
+| 2 | Which old labour laws were replaced by the new labour codes? | 1 | 2 |
+| 3 | How can an HR executive find the new section corresponding to an old l | 4 | - |
+| 4 | What is the definition of wages under the Code on Wages? | 3 | 1 |
+| 5 | How do the new labour codes affect employee PF and gratuity calculatio | 2 | 1 |
+| 6 | When did the new labour codes come into force? | - | - |
+| 7 | How can HR teams search for a particular labour law? | - | - |
+| 8 | How can an HR executive check an employee's salary structure? | 10 | 7 |
+| 9 | Where can HR teams find official government notifications about labour | - | - |
+<!-- embeddings:end -->
+### D12 · Embeddings
+
+- First full run: 893 chunk texts cached. Second run: `embedded=0 tokens=0 requests=0 seconds=4 new_vectors_mb=0.0` (the cache hit)
+- I chose `gemini-embedding-001` at `768` numbers because it shows a wider gap between answerable (median `0.71`) and unanswerable (max `0.65`) questions than `local:BAAI/bge-small-en-v1.5` @ `384` (median `0.75` vs unanswerable `0.73`), hit@5 ___ against ___ .
+- A question both models got wrong: "How can an HR executive check an employee's salary structure?". Why (the chunk, the question, or the model?): The corpus contains legal acts and project docs rather than an HR salary-structure guide, so both models surface generic overview chunks.
+- Best score of my unanswerable question 6: `0.65` (Gemini) / `0.73` (bge-small). Lowest best score of an answerable one: `0.631` (Q9, Gemini) / `0.658` (Q9, bge-small).

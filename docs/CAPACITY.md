@@ -37,3 +37,20 @@ Assumptions: 4 characters per token, 400-token chunks, 768-dimension embeddings 
 2. Do the vectors and text fit in my free Postgres? (1 line: compare with the storage limit on my database dashboard)
 3. Which number above am I least sure about, and how will I measure it better? (1 line)
 4. What changes if the corpus grows 10 times? (2 lines)
+
+## Vectors (Day 12)
+
+<!-- vectors:start -->
+Measured today: 895 chunks from 336 pages = 2.7 chunks per page, 265,434 tokens.
+
+| | Today | Full target (6,000 pages) |
+|---|---|---|
+| Chunks | 895 | 15,982 |
+| Vectors at 768 numbers | 2.7 MB | 49.1 MB |
+| The same at 3072 numbers | 11.0 MB | 196.4 MB |
+| The same at 256 numbers | 0.9 MB | 16.4 MB |
+| Embedding everything once, list price | Rs 3.78 | Rs 67.54 |
+
+Rule: memory = chunks x numbers per vector x 4 bytes. Allow the same again for the index.
+For 1,000,000 chunks at 768 numbers: 3.1 GB of vectors.
+<!-- vectors:end -->
